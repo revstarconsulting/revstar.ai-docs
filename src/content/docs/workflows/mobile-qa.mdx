@@ -233,6 +233,26 @@ the build that ran, or in the OTA update on top of it. If the commit is
 `unknown`, or an Expo app shows no update id, the check reads **NOT VERIFIED**.
 Exploratory checks may pass on any build, and the write-up names the build.
 
+## Feature videos
+
+New in 0.12.6. In a mission that produces a UAT guide, a mobile feature that passed both gates also gets a short
+narrated clip, recorded **in the same device booking** as its test, under the same minute cap:
+
+1. The agent starts the screen recording (`mobilenext_start_screen_recording`) and runs
+   `mobile-qa.js clip-start --feature <id>`.
+2. Before each tap it runs `mobile-qa.js clip-mark --feature <id> --x <x> --y <y> --label "<step>"` with the tap's
+   native pixels.
+3. It stops the recording; on Android the answer carries a download link (valid an hour). `mobile-qa.js clip-save
+   --feature <id> --url <link> --screen <W>x<H>` saves it under `delivery/capture/<mission-id>/clips/`.
+4. The capture records the clip: each step plays at real speed from just before its tap, the waits between the
+   agent's steps are cut, an amber ring shows each tap for about a second (the phone shows none), and steps the
+   phone can't show become labelled illustration cards.
+
+What a live check on 2026-11-29 found: **Android records** (Pixel 9 Pro XL, Android 15, an H.264 mp4 at the
+phone's native size). **iOS does not** (iPhone 13, iOS 17.6.1: "Recording stop failed - no data captured"), so an
+iOS feature's guide entry says "Video not recorded for this mobile feature" with that reason. Any recording,
+download or mux failure is a placeholder with its reason and never blocks the phase.
+
 ## Safeguards and costs
 
 Two hooks, `mobile-guard` and `mobile-sweep`, are **always on** wherever Mobile
