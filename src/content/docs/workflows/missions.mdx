@@ -1373,13 +1373,47 @@ missing one is inferred from the project or left out. It never blocks a mission.
 | `blockerSlaHours` | Hours to clear a blocker. When set, the page shows a "Clear by" time and escalates late ones. When not set, that wording is left out. |
 | `commit` | `true` makes the mission commit the generated documents, videos included, on the mission branch. Default is no commit. |
 | `videoUrl` | A hosted `https:` video to use as it is, instead of a local file. |
-| `perFeatureVideos` | `true` keeps a clip on each feature in the UAT guide. By default the guide has one release demo. |
+| `perFeatureVideos` | `true` keeps a clip on each feature in the UAT guide, shown open on the feature with `preload="none"`. By default the clips only make up the release demo. |
+| `respell` | **0.12.6.** Words the voice should say letter by letter, beyond the built-in AWS, NDA, SOP, SOW, API, SSO and ID: `["CRM"]`, or a word with its spoken form, `{ "SQL": "sequel" }`. Captions keep the normal spelling. |
 
 The closing summary states the paths of the documents and one line of video counts, for example
 `videos: 4 rendered, 1 placeholder (voice INSTALLING)`. `--clear` prints both lines
 (`delivery docs: <paths>` or `none needed`, and `videos: none` when there were none), and the mission quotes them.
 A video that can't be made leaves a "not recorded yet" placeholder and never blocks the mission. See
 [Troubleshooting](/reference/troubleshooting/) for the causes.
+
+### Feature videos: shown live, illustrated where they can't be
+
+New in 0.12.6. Each feature in the UAT guide can have its own short video. It **drives** the part that can be shown
+in the real app on staging and **animates** the part that can't, and it never passes an animation off as a
+recording.
+
+- **QA records it.** When a mission produces a UAT guide, the `qa` skill writes each verified feature's video
+  script (`video.segments`) into its capture and records the clip, only after the feature passed both gates
+  (works, and matches the intent). A feature's clip is recorded once, in the phase that delivers it, and again
+  only when a later phase changes that feature. A connected re-check never records. Making the guide only joins
+  the clips.
+- **It shows the control.** Before each click, fill or highlight the video scrolls to the control, moves a
+  visible pointer to it, outlines it and pauses about a second. Test-login steps never get the pointer. A
+  `highlight` points at a send or delete button without pressing it. Steps are spread across the spoken line.
+- **Animations are labelled.** A step on another system, one the video must not do for real (a send, a delete,
+  a payment), or one that is slow or paid, is shown as a card over the app with an **`Illustration: <reason>`**
+  badge, and its caption starts with `[Illustration]`. No other reason is accepted: missing data is created, and
+  a missing button is fixed in the script. A feature's video always has at least one live part.
+- **The guide says when a feature isn't shown live.** A feature whose video has no live part (only animation,
+  or a video that could not be made) gets a **"Not shown live"** line. Test it with the steps.
+- **A missing button is a finding, never a blocker.** If the script names a control the page doesn't have, QA
+  fixes the script and tries once more. If it is still missing, the clip is a placeholder and the blockers page
+  lists it under **"Needs a look (does not block)"**: `Video could not show <control>; check the page matches the plan`, with an owner and steps. It never changes the mission's status.
+- **Acronyms are said as letters.** The voice says AWS, NDA, SOP, SOW, API, SSO and ID letter by letter; write
+  them normally (the script check warns about `A.W.S`).
+- **Re-record on request.** `cli.mjs render uat-guide --captures delivery/capture/<mission-id> --project . --rerecord <feature-id|all>`
+  records that clip again from its capture, for a wording or pronunciation fix. The closing summary lists any
+  clip whose screens changed since it was recorded: `may show older screens: <feature>; re-record with --rerecord <feature-id>`.
+- **Mobile features** get a screen recording from the device QA already holds, in the same booking, with a ring
+  drawn on each tap; the waits between steps are cut. Android records. **iOS does not yet** (Mobile Next answers
+  "Recording stop failed - no data captured", checked 2026-11-29), so an iOS feature's guide entry says "Video not
+  recorded for this mobile feature" with that reason. See [Mobile QA](/workflows/mobile-qa/#feature-videos).
 
 ## Completion honesty: blocked is not complete
 
