@@ -156,6 +156,21 @@ Mac, not for every update.
 
 `--full` cannot be combined with `--step`. `--step` takes `candidate`, `real`, `both` or `app`.
 
+### A date locale: `--locale`
+
+**0.12.7.** The rented Mac uses US date settings. A bug that only shows under another regional format cannot reproduce
+there; for example, macOS `ps` prints start times day first on a Mac set to Australian English. `kiroctl nomac run
+--locale en_AU.UTF-8` runs every check of every step under that locale (`LANG` and `LC_TIME` set, `LC_ALL` unset).
+The value is `C`, `POSIX` or a name like `en_GB.UTF-8`; anything else is refused before a Mac is rented. The report
+shows a `Locale:` line, and `kiroctl nomac verify` counts a PASS run whatever its locale.
+
+### Testing an older release
+
+**0.12.7.** A stable hotfix on 0.11.x has no `mac-lane/` folder of its own. When the candidate has none, the lane
+uses the scripts of the kiroctl running it and says so in the report (`Lane scripts: from kiroctl <version>`). The
+code under test, and the commits the release rule checks, are still the candidate's. Checks for commands the
+candidate predates (the voice toolchain, the auto-update job) are marked SKIP, not FAIL.
+
 ## Signed-in checks and Sign in on Mac
 
 Two checks (`C-SIGNED-IN`, `R-SIGNED-IN`) need a real Kiro session, so the Mac must be signed in to Kiro. The lane
