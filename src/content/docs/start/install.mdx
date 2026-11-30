@@ -333,8 +333,8 @@ kiroctl doctor --governance
 ## 5. Use the desktop app
 
 Everything day-to-day happens in the **RevStar.ai project GUI** — one identical local
-web app on macOS, Windows and Linux. Launch it from the **“RevStar.ai - New Project”**
-desktop icon the installer created — it now carries the **RevStar brand icon** on all
+web app on macOS, Windows and Linux. Launch it from the **“RevStar.ai User Interface”**
+desktop icon the installer created — it carries the **RevStar brand icon** on all
 three platforms (a `.desktop` entry on Linux, an app bundle on macOS, a `.lnk` on
 Windows) — or run:
 
@@ -461,12 +461,26 @@ remote branch, stop the update with a message and change nothing.
 | Flag | What it does |
 | --- | --- |
 | `--check` | Report whether an update is available; change nothing. |
+| `--reinstall` | **0.12.8.** Pull, then always reinstall, even when the install is already up to date (a repair). |
 | `--channel <beta\|stable>` | Switch to that [release channel](#release-channels--stable-vs-beta) and remember it. |
 | `--yes` | Answer yes to the "Move back to stable?" question below without asking. |
 | `--registry <path>` | Point at the registry clone if it moved since install. |
 | `--auto` | **0.12.3.** What the [scheduled job](#automatic-updates) runs. No prompts, your current channel only, never `--yes`. It skips while a mission or a Kiro chat is running. |
  Restart your Kiro session afterward so steering,
 skills and MCP servers reload. (On Windows, run it inside WSL.)
+
+**0.12.8. When nothing is new, it stops.** If both repos are already at your channel's newest commit and that exact
+install is recorded as successful, `kiroctl update` prints `already up to date (<version>, <channel>)` and exits without
+reinstalling. The record is `installed` (the two commits and the time) in `kiroctl-install.json`; the installer writes it
+only after the gate selftest passes. So an install that failed or was interrupted has no record, and the next
+`kiroctl update` reinstalls it. A new commit on your channel is installed even when the version number did not change.
+A `--channel` switch and a checkout that moved still reinstall. The scheduled `--auto` run uses the same rule. To
+reinstall anyway (a repair), run `kiroctl update --reinstall`.
+
+**0.12.8. The desktop launcher is now “RevStar.ai User Interface”.** It used to be “RevStar.ai - New Project” (and,
+before that, “Kiro - New Project”). After an update, an old-named launcher on your desktop, or on Linux in the
+applications menu, is replaced by the new one. A launcher you deleted is not put back. On Windows the desktop folder is
+the one Windows reports, so a OneDrive desktop works.
 
 If you aren't signed in to Mission Control yet, the update ends by opening the
 RevStar.ai app on its sign-in banner (or, with no display or `KIRO_NO_GUI=1`, by
@@ -492,7 +506,8 @@ cron (for example `sudo service cron start`), then run `kiroctl autoupdate on`.
 
 **What a scheduled run does.** It is the same verified, fast-forward-only update as `kiroctl update`, with no questions.
 It stays on your current channel and never moves you between channels. It runs one at a time (a lock file). When
-nothing is newer, it reinstalls nothing.
+nothing is new, it reinstalls nothing: since 0.12.8 that is the same rule as a plain `kiroctl update` (the recorded
+install of your channel's newest commits), not a version-number comparison.
 
 **It waits for your missions.** The job does nothing while any mission on the machine is active, paused or waiting, or
 while any `dev`, `coder` or `scout` chat is running. It logs `skipped: mission running` (or `chat running`) and tries
