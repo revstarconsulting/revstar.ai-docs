@@ -31,12 +31,12 @@ Ten event types, nothing else:
 | `autoupdate_recovered` | **0.12.3.** The first scheduled run that succeeds (updated, or already up to date) **after a failure was reported**. Fields: `from_version`, `to_version` (both strings) and `failures_before` (the failures in a row, a whole number, 1 or more). Sent once. A run that never reached the 2-failure report sends nothing. |
 
 {/* 2026-11-30: replaces the caution "Mission Control must accept these two events" (plan-autoupdate-telemetry-close F2.2). */}
-<Aside type="note" title="2026-11-30: accepted by Mission Control">
+<Aside type="note" title="2026-11-30: accepted and received by Mission Control">
 Mission Control allowlisted `autoupdate_failed` and `autoupdate_recovered` (2026-11-27). On 2026-11-30 an end-to-end
 run sent two `autoupdate_failed` events and one `autoupdate_recovered` through the real send path to the production
-ingest, and all three were **accepted**. Receipt is not confirmed yet: Mission Control's read-back does not report
-these two event types, so the **Mission Control data** row cannot show them. Field-level confirmation from Mission
-Control is pending. A rejection would show under **Rejected events** in Settings → Mission Control; the update itself
+ingest. All three were **accepted**, Mission Control's read-back lists both types as **received**, and Mission Control
+confirmed the stored fields. In Diagnostics the two types show as `not_applicable`: they are recorded but never drawn
+on the dashboard. A rejection would show under **Rejected events** in Settings → Mission Control; the update itself
 never depends on the telemetry.
 </Aside>
 
