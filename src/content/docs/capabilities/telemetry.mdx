@@ -30,13 +30,13 @@ Ten event types, nothing else:
 | `autoupdate_failed` | **0.12.3.** The scheduled [auto-update](/start/install/#automatic-updates) has failed **2 times in a row**, and then at most **once a day** while it keeps failing. Fields: `reason` (`signature`, `local-edits`, `diverged`, `network`, `selftest` or `other`), `consecutive_failures` (a whole number, 1 or more), `from_version` (the installed version, a string) and `channel` (`beta` or `stable`). No paths, no error text. |
 | `autoupdate_recovered` | **0.12.3.** The first scheduled run that succeeds (updated, or already up to date) **after a failure was reported**. Fields: `from_version`, `to_version` (both strings) and `failures_before` (the failures in a row, a whole number, 1 or more). Sent once. A run that never reached the 2-failure report sends nothing. |
 
-<Aside type="caution" title="Mission Control must accept these two events">
-`autoupdate_failed` and `autoupdate_recovered` are new event types. RevStar.ai validates, spools and flushes them like every
-other event, and both are tested locally (the validator, the spool, and a flush to an endpoint that is down). But Mission Control has to add them to **its own allowlist**
-first, and until its team does, **the end-to-end delivery is not verified**: Mission Control may reject them. A handoff
-that gives the Mission Control team both schemas has been written for them. A rejection shows under
-**Rejected events** in Settings → Mission Control, and the events are dropped. Nothing
-else is affected, because the update itself never depends on the telemetry.
+<Aside type="note" title="2026-11-30: accepted by Mission Control">
+Mission Control allowlisted `autoupdate_failed` and `autoupdate_recovered` (2026-11-27). On 2026-11-30 an end-to-end
+run sent two `autoupdate_failed` events and one `autoupdate_recovered` through the real send path to the production
+ingest, and all three were **accepted**. Receipt is not confirmed yet: Mission Control's read-back does not report
+these two event types, so the **Mission Control data** row cannot show them. Field-level confirmation from Mission
+Control is pending. A rejection would show under **Rejected events** in Settings → Mission Control; the update itself
+never depends on the telemetry.
 </Aside>
 
 ## When it sends
@@ -231,6 +231,10 @@ Mission Control connection in milliseconds (local files only) and launches a
 project, send held events, flush. Session start never waits on Mission Control.
 It only adds a note to the session when something that needs you **changes**.
 
+**0.12.8.** The same background repair also starts from your prompts in a `dev` chat, at most once every 30 minutes
+per project, and adds nothing to the chat. Before, it ran only when a session started, so a long mission chat or a
+resumed chat (which starts no session) left it, and the Mission Control data row, hours out of date.
+
 The same health model shows in `kiroctl doctor` (the `mc …` rows), in
 `kiroctl telemetry status`, and in the app under Settings → Mission Control
 (with a **Check now** button). Each row is *Working*, *Note* (expected — e.g.
@@ -251,8 +255,11 @@ attempt to send:
 - **Mission Control data:** what Mission Control actually has for you, from its read-back. For
   example "Mission Control has your data on the dashboard up to 2026-11-03", plus anything received
   but waiting for the next rollup. **Needs you** if Mission Control accepted an event more than two
-  hours ago but has no record of it. Until the read-back is live, this row is a note. Diagnostics
-  lists each event type.
+  hours **before the read-back was taken** but still has no record of it (or only an older one). Until the read-back
+  is live, this row is a note. Diagnostics lists each event type.
+  **0.12.8.** Events sent after the read-back was taken are never judged against it. When the read-back is older than
+  your newest send, the row says `last checked <time>` instead. Before, a read-back from hours earlier reported
+  events sent after it as lost.
 
 ### Download errors
 
