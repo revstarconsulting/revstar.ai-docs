@@ -89,7 +89,15 @@ The app is a two-pane, project-first layout:
 **New project** (top-right) opens a single guided wizard — Client → Project &
 repos → Azure DevOps (RevStar / the client's own / none) → QA → Review → Create
 → Sign in → Launch. Nothing is written until you confirm on the Review step; if
-a repo fails to clone during Create, you get a **Retry**.
+a repo fails to clone during Create, the result names each repo and git's reason,
+and **Retry** clones the missing repos again.
+
+**0.12.11.** The **Client** step finds the region for you: enter the IdC start URL
+and the region fills in from the sign-in portal ("Detected region: us-east-2"),
+or Continue checks it first. A region you type yourself is kept, with a warning if
+the portal answers in another one. Picking an existing client whose saved region is
+wrong shows the same warning. If `kiro-cli` sign-in fails at launch, the terminal
+adds a `hint` line naming the portal's real region and the command to fix the client.
 
 The gear icon opens the **Settings** drawer: the default ADO org/PAT used by
 new projects, your **saved PATs** (add, rename, replace the secret, or delete),
@@ -147,7 +155,10 @@ repo is either **cloned** from a git URL into a workspace subfolder, or **linked
 From the GUI (`kiroctl gui`): the new-project wizard's **Project & repos** step
 adds one or more repos — each row is a **git URL** (cloned) or an **existing
 local path** (linked); the project is created only once every repo is in
-place. An existing project's **Repos** card has its own **Add repo** row for
+place. **0.12.11:** each URL is checked when you add it. An organisation or user page
+(`https://github.com/<org>`) and a repo already in the list are refused with the
+reason; a repo the chosen GitHub account cannot reach is added with a warning on its row.
+`kiroctl project add-repo` refuses the same two cases. An existing project's **Repos** card has its own **Add repo** row for
 attaching more later.
 
 From the CLI:
