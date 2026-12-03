@@ -432,8 +432,17 @@ Prefer the CLI? `kiroctl client set-pat --slug <client>` reads the PAT from stdi
 (never the argument list).
 </Aside>
 
-Each project also has a **Report a bad run** action, for flagging a session
-that went wrong.
+Each project also has a **Report a problem** action (**0.12.12**; it was **Report a bad run**). It builds the
+mission report first (every folder the mission could have run in, and each session's transcript, secret-scrubbed),
+then shows a preview: the title, the body, **Value Area** (default Architectural) and **Reported From** (default
+QA), the attachment, and the transcripts with their size and how many items were redacted. **File the Bug** files
+it in RevStar Mission Control, area Revstar.ai, the team's current sprint, assigned to Zach Senz, with your RevStar
+PAT (the default ADO above, when its organisation is RevStarConsulting); nothing is sent before the click. The
+filed Bug's number and link show when it is done; a failure says why and keeps the report on this machine.
+**Keep it on this machine** closes without filing.
+
+**Desktop notifications** (**0.12.12**) is one switch, on by default: when a mission parks something for you, or
+stops, your desktop shows one notification. The mission's terminal shows its waiting block either way.
 
 ### 5e. Sign in to Mission Control
 

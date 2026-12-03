@@ -230,6 +230,11 @@ Its stop-control half never did. With or without the flag, an agent can't:
 - **0.12.1.** apply a plan amendment (`mission-state.js --apply-amendment`, the app's **Approve amendment**) or
   write an `amended` grill receipt (`grill-receipt.js amend`, alongside `write` and `import`). The chat may
   only `--propose-amendment`. The app's accept and amend routes answer 403 to an agent's token;
+- **0.12.12.** revert an amendment the chat applied itself (`mission-state.js --revert-amendment`, the app's **Revert**),
+  or set `KIRO_MISSION_SYSTEM_STOP`, the marker the loop's own safety stops use to set `human-blocked` while work is left.
+  The chat's `--park` is allowed (it is in the mission-advancing list, so only from `dev`, `coder` or `scout`); its
+  `--unpark` is refused by the script for anything but a passing dependency or an answered link. The app's Mark resolved,
+  Revert, notification setting and Report a problem routes answer 403 to an agent's token;
 - **0.12.3.** write, delete or move a **resolve marker** (`~/.kiro/resolve/`), the file the app writes while a
   [resolve chat](/workflows/missions/#resolve-check-failures) is open. It is protected like the pause files, so
   a chat can't remove it to lift the guard below;
