@@ -327,7 +327,9 @@ and at the mission's close.
 
 ### Story Points Completed
 
-`ado-sync.js complete` copies an item's Story Points (`Microsoft.VSTS.Scheduling.StoryPoints`, shown as "Story
+When a mission completes an ADO item, it runs one shared step, `ado-sync.js complete`. That happens in two places:
+`/fix-bugs` moving a fixed Bug to the client's done state, and the `ado-write` lifecycle moving the item a build is
+bound to. The step copies the item's Story Points (`Microsoft.VSTS.Scheduling.StoryPoints`, shown as "Story
 Points Estimate" on a User Story and "Story Points Estimated" on a Bug) into **Story Points Completed**
 (`Custom.StoryPointsCompleted`). It picks the fields by reference name, never by display name, because the org
 also has an unrelated field called "Story Points Estimated" (`Custom.StoryPointsEstimated`) that it does not read.
