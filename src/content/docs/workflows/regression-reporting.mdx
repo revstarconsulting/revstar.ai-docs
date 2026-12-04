@@ -89,6 +89,8 @@ Each run builds `revstar-dashboard/` beside the test results. It holds one self-
 - **Test Results:** a pass-rate ring, total, passed, failed, skipped and duration, per-browser counts, filters, and a search by name, area or tag. Each row expands to the steps, the failing step, the error, the log, the screenshot and the Slack texts.
 - **Executive Summary:** built from data only. It shows the pass rate against the previous run and the 7-day and 30-day averages, newly failing and newly fixed tests, flaky tests, the slowest tests, areas ranked by failures, and coverage.
 
+The client name and the RevStar logo in the page header come from `delivery-contract.json` (no logo when RevStar is not the visible vendor), and the coverage block comes from `qa-test-cases/regression-cases.json`.
+
 You can render one by hand with the delivery engine:
 
 ```bash
