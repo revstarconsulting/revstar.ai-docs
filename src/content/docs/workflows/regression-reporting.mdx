@@ -19,6 +19,15 @@ present:
 | Slack message | `SLACK_WEBHOOK_URL` | Posts the run summary and, for each failure, a Product Manager and a Developer paragraph. |
 | QA dashboard | `QA_DASHBOARD_BUCKET`, `QA_DASHBOARD_URL` | Publishes a self-contained dashboard of the run to your hosting. |
 
+On CodeBuild, each of these can come from Secrets Manager at run time: set `<NAME>_SECRET_ID` (for
+example `ADO_PAT_SECRET_ID` or `QA_DASHBOARD_BUCKET_SECRET_ID`) to the secret's id, and the reporter reads
+it when the job starts. A plain variable with the same name wins. The ADO token is scoped to **Work
+Items (Read & write)** on that one project. On Azure Pipelines the job can use the pipeline's own
+identity instead: map `System.AccessToken` to `SYSTEM_ACCESSTOKEN` in the step's env and give the
+project's Build Service account permission to edit work items. The reporter then logs
+`ADO: using the pipeline identity (System.AccessToken)`. With no ADO token at all, the tests still run
+and the reporter logs "ADO secret not set, skipping".
+
 The reporter uses Node only and adds no npm package. The copy in the repo carries a version line and a
 checksum. A later regression mission replaces it with the current one and names a hand-edited copy in
 its summary. Before anything leaves the machine, the reporter replaces the value of every suite secret
@@ -36,7 +45,9 @@ The Start mission **Regression suite** form has a **Tests** choice. On the slash
 A refactor may change titles, structure, selectors, waits and tags. It may not change what a test
 asserts. `kiro/bin/refactor-check.js` enforces that list. It writes the before-and-after assertion list
 the completion verifier reads. Each refactored test must also give the same result as the old one, and
-it must fail when the mission breaks what it checks.
+it must fail when the mission breaks what it checks. A refactored test's title starts with its case id,
+like a new one; the mission marks the case `"refactored": true` in `regression-cases.json`, and
+`ado-sync.js case-check` fails a refactored test without it.
 
 ## Slack notifications
 
