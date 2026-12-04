@@ -58,6 +58,10 @@ and **git**, signed in once with `gh auth login` (or an SSH key loaded with
        It installs only what's missing: `fnm` (per-user, no Homebrew), Node LTS,
        `kiro-cli`, then clones `revstar.ai` and `revstar.ai-registry` into your home
        folder (`~/revstar.ai`, `~/revstar.ai-registry`) and runs the pack installer.
+       **0.12.12.** If Homebrew is already on the Mac, the installer also installs `tmux`,
+       which the app uses to keep one terminal per mission. It never installs Homebrew
+       itself. With no Homebrew, it skips `tmux`, and the app falls back to a message
+       (see [One terminal per mission](/workflows/missions/#one-terminal-per-mission)).
 
     </Steps>
   </TabItem>
@@ -160,7 +164,7 @@ with `gh auth login` or your SSH key, then clone and run the bootstrap below.
     cd revstar.ai
     ./scripts/bootstrap-macos.sh              # arms the default gates; --arm-safe is accepted and does the same
     ```
-    No Homebrew required — `fnm` installs Node per-user.
+    No Homebrew required — `fnm` installs Node per-user. **0.12.12.** With Homebrew present, the installer also adds `tmux`.
   </TabItem>
   <TabItem label="Linux / WSL" icon="linux">
     ```sh
@@ -425,6 +429,11 @@ The gear icon opens the **Settings** drawer:
 - **Gates** — **0.11.0.** An **ADO receipt gate** checkbox, off by default, with its status
   (armed, off by choice, not armed). Only a person can change it. See
   [Gates](/capabilities/gates/#the-ado-receipt-gate-in-the-app).
+- **Theme** — **0.12.12.** A **Theme** row with **System**, **Light** and **Dark**. **System** is the default and
+  follows your computer's light or dark setting, live: change the setting and the app follows without a reload.
+  **Light** and **Dark** stay as chosen. The choice applies at once, is saved on this computer for every project
+  (in `kiroctl-prefs.json`), and is applied before the page paints, so there is no white flash. If the save fails,
+  the app goes back to the saved theme and says so. It sits above **Project launchers**.
 - **Unused clients** — clients no projects currently use, with a one-click delete.
 
 <Aside type="tip">

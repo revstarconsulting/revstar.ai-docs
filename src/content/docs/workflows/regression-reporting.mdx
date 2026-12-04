@@ -1,0 +1,125 @@
+---
+title: Regression suite reporting
+description: What a regression mission writes into the suite repo, the Slack message each run posts, the QA dashboard, and how to set up hosting for it.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## What it is
+
+A regression mission (`/qa-mission variant=regression`) turns the QA registry into scripted Playwright
+and Mobilewright tests. In every mode it also installs one Playwright reporter into the suite repo, at
+`tests/regression/reporting/revstar-reporter.js`, registered in `playwright.config`. The reporter runs
+after every run, local or CI, and does three jobs. Each job runs only when its secret or setting is
+present:
+
+| Job | Needs | What it does |
+|---|---|---|
+| ADO results | `ADO_ORG_URL`, `ADO_PROJECT`, `ADO_PAT` | Moves each Test Case's state and Automation status from the run. |
+| Slack message | `SLACK_WEBHOOK_URL` | Posts the run summary and, for each failure, a Product Manager and a Developer paragraph. |
+| QA dashboard | `QA_DASHBOARD_BUCKET`, `QA_DASHBOARD_URL` | Publishes a self-contained dashboard of the run to your hosting. |
+
+The reporter uses Node only and adds no npm package. The copy in the repo carries a version line and a
+checksum. A later regression mission replaces it with the current one and names a hand-edited copy in
+its summary. Before anything leaves the machine, the reporter replaces the value of every suite secret
+(the names in `secrets=`, the ADO, Slack and AWS values) with `[redacted]`. Then it runs the same
+password check the delivery documents use. Traces are never published; screenshots are.
+
+## Test mode: new, refactor or both
+
+The Start mission **Regression suite** form has a **Tests** choice. On the slash line it is `tests=`.
+
+- `new` (the default): tests for uncovered cases only. No existing test is edited.
+- `refactor`: changes existing tests only and adds no cases.
+- `both`: refactors the existing tests (its own PR), then fills the gaps.
+
+A refactor may change titles, structure, selectors, waits and tags. It may not change what a test
+asserts. `kiro/bin/refactor-check.js` enforces that list. It writes the before-and-after assertion list
+the completion verifier reads. Each refactored test must also give the same result as the old one, and
+it must fail when the mission breaks what it checks.
+
+## Slack notifications
+
+On the project page, the **Regression notifications** card holds a write-only Slack incoming-webhook
+address. It is saved only after Slack accepts a test message ("RevStar.ai test: notifications for
+&lt;project&gt; are set up"). It is kept in kiroctl's secret store as `slack.<project>` and is never shown
+again. The mission copies it to CI by name (`secrets=SLACK_WEBHOOK_URL:slack.<project>`).
+
+Every scheduled run posts, green or not. A PR run posts only when something failed. The mission's own
+runs post with the prefix "(mission run)". The likely cause in the Developer paragraph comes from named
+rules (a timeout waiting for an element, an HTTP 5xx in the log, a failed value assertion). No AI model
+runs in CI. For a deeper analysis, run this in a Kiro session:
+
+```bash
+node tests/regression/reporting/revstar-reporter.js --analyse test-results/revstar-run.json
+```
+
+## Wiring into CI
+
+The reporter runs in your **existing** QA job. The mission finds it read-only with
+`kiroctl ci-detect --aws`, or uses the Start mission form's **QA job** field. It never creates a
+pipeline, stage or CodeBuild project, and it never changes IAM. The wiring PR runs the sends after the
+tests, in a step that can never fail the build:
+
+```yaml
+# buildspec.yml (CodeBuild)
+env:
+  variables:
+    REVSTAR_REPORTER_SENDS: post
+    SLACK_WEBHOOK_URL_SECRET_ID: ci/SLACK_WEBHOOK_URL
+phases:
+  post_build:
+    commands:
+      - node tests/regression/reporting/revstar-reporter.js --send test-results/revstar-run.json
+```
+
+The mission stops and records a decision for a person (an ADO Issue on the blockers page) when:
+
+- there is no QA job, or several;
+- the CodeBuild role cannot read a secret. The decision gives the exact policy statement to add, and
+  until then that job skips itself;
+- the job already posts to Slack. The reporter's Slack step stays off, so a channel never gets two
+  messages per run.
+
+## The QA dashboard
+
+Each run builds `revstar-dashboard/` beside the test results. It holds one self-contained
+`index.html` that opens offline, the run's data as JSON, and the screenshots. It has two tabs:
+
+- **Test Results:** a pass-rate ring, total, passed, failed, skipped and duration, per-browser counts, filters, and a search by name, area or tag. Each row expands to the steps, the failing step, the error, the log, the screenshot and the Slack texts.
+- **Executive Summary:** built from data only. It shows the pass rate against the previous run and the 7-day and 30-day averages, newly failing and newly fixed tests, flaky tests, the slowest tests, areas ranked by failures, and coverage.
+
+The client name and the RevStar logo in the page header come from `delivery-contract.json` (no logo when RevStar is not the visible vendor), and the coverage block comes from `qa-test-cases/regression-cases.json`.
+
+You can render one by hand with the delivery engine:
+
+```bash
+node kiro/bin/delivery/cli.mjs qa-dashboard --data test-results/revstar-run.json --out ./dashboard
+```
+
+### Hosting
+
+Name existing hosting once per project on the **Regression notifications** card:
+
+- **Dashboard bucket**, for example `s3://acme-qa-dashboard`
+- **Dashboard address**, for example `https://qa-dashboard.dev.acme.com`
+
+Each run is uploaded to `runs/<run id>/`, with an updated `index.json` (the last 90 days) and a root
+`index.html` that opens the newest run. The Slack message links to that run. RevStar.ai never creates
+the bucket or the site.
+
+**Recommended setup** (done by a person with access to the client's AWS account):
+
+1. A **private** S3 bucket (Block Public Access on), used only for the dashboard.
+2. A **CloudFront** distribution in front of it with Origin Access Control, so the bucket is never public.
+3. Access control on CloudFront: a sign-in (for example Cognito or your SSO through Lambda@Edge) or an IP allowlist (an AWS WAF web ACL).
+4. A **lifecycle rule** on the `runs/` prefix that deletes objects after the retention you want, for example 120 days. Runs older than 90 days leave the index, but their files stay until this rule removes them.
+5. CI write access, `s3:PutObject` and `s3:GetObject` on the bucket and `s3:ListBucket` on it, for the CodeBuild role, or for an assumed role on GitHub Actions or Azure Pipelines.
+
+<Aside type="note">
+With no hosting named, the dashboard is still built and kept as a CI artifact (CodeBuild, GitHub or
+Azure run artifacts), the Slack message links to the CI run, and the mission records the hosting steps
+as a decision for a person. On GitHub Actions or Azure Pipelines, which have no AWS identity, the upload
+needs an AWS role the job can assume through OIDC. The mission records the exact role and trust policy
+to create; until it exists, the dashboard stays a CI artifact.
+</Aside>

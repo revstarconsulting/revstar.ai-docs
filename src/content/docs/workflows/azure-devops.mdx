@@ -231,7 +231,193 @@ can't be fetched without ADO.
 ### Finding a mission's work items
 
 Every Bug a mission files carries the tags `kiro-mission` and `kiro-mission:<mission-id>`.
-Search the board for either tag to see what one mission filed.
+Search the board for either tag to see what one mission filed. Test Cases and blocker Issues carry
+`kiro-mission:<mission-id>` too. See [The ADO sync](#the-ado-sync-test-cases-blocker-issues-and-story-points).
+
+## The ADO sync: test cases, blocker Issues and story points
+
+<Aside type="note" title="0.12.12">
+New in 0.12.12.
+</Aside>
+
+One script keeps ADO in step with a mission's own files: `kiro/bin/ado-sync.js` in the pack. It reads
+structured files, never prose, and it makes ADO match them. Running it twice changes nothing. It uses the
+session's `ADO_ORG_URL`, `ADO_PROJECT` and `ADO_PAT`, so it works for any client that has ADO set up (see
+[Set up ADO for a client](#set-up-ado-for-a-client-org-project-pat)). It does three things.
+
+### Test Cases for the regression suite
+
+A [regression mission](/workflows/regression-reporting/) (`/qa-mission variant=regression`) writes
+`qa-test-cases/regression-cases.json`, one entry per case in the test registry. The sync creates one **Test
+Case** work item for every entry, whatever its classification.
+
+- **Title:** `<CASE-ID> · <title>`, for example `AUTH-001 · Sign in with a valid account`.
+- **Steps:** each `{action, expected}` pair is one ADO step. Preconditions go in the description. The description
+  also names the classification, where the test lives, and "Recorded by RevStar.ai regression mission &lt;id&gt;".
+  A manual-only case adds the reason it cannot be automated and what would make it automatable.
+- **Tags:** `kiro-regression`, `kiro-case:<CASE-ID>`, `kiro-mission:<id>` and one classification tag:
+  `kiro-covered` (an existing test covers it), `kiro-scripted` (this mission wrote the test), `kiro-known-bug`,
+  `kiro-blind-spot` or `kiro-manual-only`. A case that is found but has no test yet carries no classification tag.
+- **State and Automation status** follow the mission's work. These are the state names in the RevStar process:
+
+  | Where the case is | State | Automation status |
+  | --- | --- | --- |
+  | Found, test not written yet | Ready to Run | Planned |
+  | Covered by an existing test, or the mission wrote its test | Ready to Run | Automated |
+  | The latest run of its test failed | Failed | Automated |
+  | The latest run passed again | Ready to Run | Automated |
+  | A known-bug test (fails as expected) | Failed, linked to its Bug | Automated |
+  | Blind spot, or cannot be automated | Ready to Run | Not Automated |
+  | Retired from the registry | Closed | Unchanged |
+
+  The sync picks states by category (Proposed, In Progress, Completed), not by name, so a client process with
+  other state names maps the same way. A process with no In Progress state for Test Case (the stock Agile
+  process) shows a failing test with the tag `kiro-failing` instead of a Failed state.
+- **Automation status `Automated`** fills the Automated test name, storage, type (`Playwright`) and id fields. The
+  Test Case also links to the test file in the repo.
+- **Links.** A known-bug Test Case is linked to its Bug. In the suite, a test the mission wrote or refactored
+  starts its title with the case id (`[AUTH-001] signs in with a valid account`); the mission's check fails a test
+  without it. An existing test the mission did not touch keeps its title and is matched by its file and title.
+- **Where it lives.** A Test Case is created in the project's default area and the root iteration, never in a
+  sprint. The sync never moves it afterwards.
+- **Grouping.** A saved query, **Shared Queries › RevStar.ai › Regression test cases** (tag `kiro-regression`,
+  every state). If the PAT cannot write shared queries, it goes in **My Queries** and the mission summary says so.
+  A **Test Plan** and Suite named "Regression test cases" are added only when the PAT has Test Plans access
+  (the sync tries once, and a 403 means no). Without it they are skipped and the summary gives the reason.
+
+The sync always sets the state, Automation status and its own `kiro-*` tags. It sets the title, steps and
+description only when it creates the item or when the case's text changed in the registry. It sets area,
+iteration and assignee only on create. It never edits or deletes a comment, and never touches priority or other
+people's tags. A Test Case that a person closed while the case is still in the registry stays closed, and the
+summary lists it as "closed in ADO by &lt;person&gt;, still in the suite".
+
+A later regression mission finds the same items by `kiro-case:<CASE-ID>` and updates them, and replaces the
+`kiro-mission:<id>` tag with its own.
+
+With `ci=yes`, the suite's reporter keeps ADO current after every CI run. It only moves state and Automation
+status, and never creates or retires a case. See [Regression suite reporting](/workflows/regression-reporting/).
+With `ci=no`, each Test Case carries a `kiro-as-of:<YYYY-MM-DD>` tag with the date of its last update, and the
+summary says "as of &lt;date&gt;, mission &lt;id&gt;".
+
+### An Issue for each blocker
+
+Every blocker that goes on the [blockers page](/workflows/missions/#delivery-docs) also becomes an ADO **Issue**.
+A blocker is a `needs-decision:`, `access-descoped:` or `budget-exhausted:` item, or a dependency the mission is
+parked on. It applies to every mission kind whose project has ADO, whether or not delivery docs are on. The Issues
+come from the same data as the page, so the two cannot disagree. "Needs a look (does not block)" items do not get
+an Issue.
+
+- **Raised:** a new Issue in the first Proposed state (New), in the current sprint and the default area. It holds
+  the blocker's title, what it blocks, why, the owner and the same numbered resolution steps as the page, with a
+  link to the page when it exists. Tags: `kiro-blocker`, `kiro-blocker:<id>` and `kiro-mission:<id>`.
+- **Assignee:** the owner the mission set, when that person is a member of the ADO project. Otherwise the client's
+  PM (`ADO_PM`). Otherwise the Issue is unassigned and its description starts "Owner not set".
+- **Changed:** when the steps or owner change, the description is updated and one comment is added: "Resolution
+  steps updated by mission &lt;id&gt;".
+- **Cleared:** the Issue moves to **Closed** with a comment that says how it cleared, for example "Cleared:
+  dependency check now passes" or "Cleared: decision recorded: &lt;the answer&gt;". The sync never uses Cancelled.
+- **Still open at the end:** it stays open, and the closing summary links it.
+- **Closed by a person while the blocker still holds:** it stays closed. The sync adds one comment, "Still
+  blocking: &lt;the check that fails&gt;", and lists it in the summary. It never reopens an Issue.
+- **Raised again later:** a later mission with the same blocker id reuses the open Issue and adds one comment,
+  "raised again by mission &lt;id&gt;".
+
+The blockers page shows each blocker's Issue link. The sync runs each time a blocker is raised, changed or cleared,
+and at the mission's close.
+
+### Story Points Completed
+
+When a mission completes an ADO item, it runs one shared step, `ado-sync.js complete`. That happens in two places:
+`/fix-bugs` moving a fixed Bug to the client's done state, and the `ado-write` lifecycle moving the item a build is
+bound to. The step copies the item's Story Points (`Microsoft.VSTS.Scheduling.StoryPoints`, shown as "Story
+Points Estimate" on a User Story and "Story Points Estimated" on a Bug) into **Story Points Completed**
+(`Custom.StoryPointsCompleted`). It picks the fields by reference name, never by display name, because the org
+also has an unrelated field called "Story Points Estimated" (`Custom.StoryPointsEstimated`) that it does not read.
+
+- No estimate on the item: Completed stays empty and the sync adds one comment, "Story Points Completed not set:
+  no Story Points estimate on this item."
+- A type or client process without the field: the step is skipped.
+
+The command records each item it handled. At the mission's close, the check requires that every recorded item has
+the field set or carries that comment.
+
+### What you see before a mission starts
+
+Starting a mission is your consent. When the project has ADO, the **Start mission** confirm box lists the writes,
+and clicking **Start** approves exactly these:
+
+- "will create and update Test Case items in ADO project &lt;project&gt;" (only on **Regression suite**, and only
+  when the project has the Test Case type);
+- "will create an Issue in &lt;project&gt; for each blocker" (every mission kind). The line says Impediment or Task
+  when the project has no Issue type.
+
+The check panel also has an **ADO** line, for example "ADO: Test Case ✓, Issue → Impediment". It is never a
+failure. If ADO does not answer, the line is a warning, and the mission starts. For a client with no ADO the line
+reads "ADO: not set up for this client, so nothing is written to ADO." There is no new per-client setting.
+
+### Discovery and fallbacks
+
+The sync first reads the project's work item types, their states and their required fields. It never fails a
+mission because of what it finds.
+
+| What it finds | What it does |
+| --- | --- |
+| No ADO for the client | Writes nothing. The summary says so. The repo files and the blockers page still exist. |
+| No Issue type | Files an Impediment. If there is no Impediment either, it files a Task tagged `kiro-blocker`. |
+| No Test Case type | Skips test cases and gives the reason in the summary. |
+| A required field with no honest value | Skips that item and names the field. |
+
+The sync fills `Custom.TeamCode` only when a type marks it as required. Hour fields stay `0` on every item it
+writes.
+
+### Safe to re-run
+
+The sync keeps `qa-test-cases/ado-map.json`, which maps each case id to its ADO id. Commit it with the suite.
+It finds an existing item by its `kiro-*` tag before it creates one, so a re-run or a resumed mission updates
+rather than duplicates. The sync writes only to items a RevStar.ai mission created (found by those tags) and, for
+Story Points Completed, to the items the mission was given. It never deletes anything and never edits another
+person's item.
+
+Before it writes, it runs the delivery docs' password check on every title, step, description, resolution step and
+comment. An item with a hit is not written. The sync names the case or blocker and the field. Fix the text in
+`regression-cases.json` or the blocker's steps, then run the sync again. Test account usernames are allowed.
+
+It waits out ADO's throttling (the `Retry-After` time, up to 3 retries per request) and writes in batches of 50.
+
+### When ADO does not answer at the close
+
+The mission's close compares ADO with the files.
+
+- **ADO answers but is out of step** (a sync was skipped, or text was refused): the close is refused until you run
+  the sync.
+- **ADO is unreachable, the token is refused, or ADO is still throttling after the retries:** the close goes
+  through. The summary says "ADO not synced: &lt;reason&gt;", and the blockers page lists it under **Needs a look
+  (does not block)** with the command to run later:
+
+  ```sh
+  node <pack>/kiro/bin/ado-sync.js sync --project <project dir>
+  ```
+
+  Run it with the client's `ADO_ORG_URL`, `ADO_PROJECT` and `ADO_PAT` set, for example from a session opened
+  with `kiroctl open --run`. The close prints the exact path to use.
+
+A client with no ADO, and the fallbacks above, never count as out of step.
+
+### Running it yourself
+
+```sh
+node ado-sync.js discover [--json]                  # types, states and the ADO line the check panel shows
+node ado-sync.js sync  --project <dir> [--cases] [--blockers] [--results <playwright.json> ...]
+node ado-sync.js check --project <dir>              # same inputs; reports differences, writes nothing
+node ado-sync.js complete --project <dir> --id <n>  # copy Story Points to Story Points Completed
+node ado-sync.js case-check --project <dir>         # every scripted or known-bug test title has its [CASE-ID]
+node ado-sync.js close-check --project <dir> --json # the check the mission close runs
+```
+
+`--results` takes the Playwright JSON report (`--reporter=json`) of a run. `--results-only` is the CI mode: it
+updates state and Automation status of items already in the map, and creates nothing. `--mission-id <id>` sets
+the mission the tags name. `sync` and `check` exit with 0 when ADO is in step, 3 when it is out of step, and 4
+when ADO is unreachable, refuses the token or throttles. Add `--json` for a machine-readable report.
 
 ## Reading without writing
 

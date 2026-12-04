@@ -481,10 +481,12 @@ The `regression` variant writes **programmatic tests, not model-driven ones**. W
 Mobile tests use **Mobilewright** on Mobile Next cloud devices. It is "Playwright for mobile": real locators,
 auto-wait and retrying assertions, with no model call. Both suites have the same API shape.
 
-- **Gap-only.** The mission maps every registry case to any test that already covers it, across every repo of
+- **Gap-only by default (`tests=new`).** The mission maps every registry case to any test that already covers it, across every repo of
   the project, and writes new tests only for the cases nothing covers. The map is the catalog
   `qa-reports/ci-regression-candidates.md`: one row per case, with its status, a pointer to its test and
-  why it wasn't covered. This is what `/ci-qa-coverage` used to produce on its own.
+  why it wasn't covered. The removed `/ci-qa-coverage` command (gone in 0.12.12) produced only this file.
+  **0.12.12.** The same data is recorded as ADO Test Cases, see [The ADO sync](/workflows/azure-devops/#the-ado-sync-test-cases-blocker-issues-and-story-points),
+  and the suite reports each run to Slack and a dashboard, see [Regression suite reporting](/workflows/regression-reporting/).
 - **Where the tests go.** Into `repo=<name>`, a repo of the project, in its existing e2e location if it has
   one, else `tests/regression/web` and `tests/regression/mobile`. Or into `new-repo=<org>/<name>`: a new
   private GitHub repo, with no collaborators added, mapped into the project. Either way the suite lands
